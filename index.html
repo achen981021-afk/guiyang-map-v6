@@ -146,7 +146,7 @@ function querySpot(name,group){
    try{
     placeSearch.search(query,(s,r)=>{
      if(settled)return;settled=true;clearTimeout(timeout);
-    if(s!=="complete"){hadError=true;status("高德POI接口返回："+s+"；"+(r&&r.info?r.info:"无详细错误信息"));tryNext();return}
+     if(s!=="complete"){hadError=true;tryNext();return}
      const pois=r?.poiList?.pois||[];
      if(!pois.length){tryNext();return}
      let candidates=pois.filter(p=>p.location&&Number.isFinite(Number(p.location.lng))&&Number.isFinite(Number(p.location.lat)));
