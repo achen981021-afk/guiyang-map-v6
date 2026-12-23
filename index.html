@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>贵阳互动地图｜景点与驾车路线</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f7f3;color:#20352b;font-family:-apple-system,BlinkMacSystemFont,"Microsoft YaHei",sans-serif}
+header{padding:14px 16px;background:#e1f0e5;border-bottom:1px solid #d4e4d8}h1{font-size:20px;margin:0 0 5px}header p{font-size:12px;line-height:1.55;margin:0;color:#536b5d}
+main{max-width:1380px;margin:auto;padding:12px}.layout{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:12px}
+.panel{background:#fff;border:1px solid #dce7df;border-radius:14px;padding:12px;box-shadow:0 2px 10px #183b2510}
+#map{height:76vh;min-height:480px;border-radius:10px;overflow:hidden;background:#e9eee9}
+h2{font-size:15px;margin:3px 0 9px}.small{font-size:12px;line-height:1.55;color:#68776f}
+.point{border:1px solid #e5ece6;border-radius:10px;padding:9px;margin:7px 0}.point b{font-size:13px}.coords{font-size:11px;color:#68776f;margin-top:4px;overflow-wrap:anywhere}
+#distance{font-size:25px;font-weight:800;color:#236b4b;margin:8px 0}button{border:0;border-radius:8px;padding:9px 10px;background:#e7f1e9;color:#245b40;font-weight:650;font-size:12px;cursor:pointer}
+button.primary{background:#236b4b;color:white}button:disabled{opacity:.5}.buttons{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.searchrow{display:flex;gap:6px;margin:8px 0}.searchrow input{min-width:0;flex:1;border:1px solid #dce7df;border-radius:8px;padding:9px;font-size:13px}
+#status{padding:8px;border-radius:8px;background:#f5f8f5;margin:8px 0;font-size:12px;line-height:1.5}
+#results{max-height:180px;overflow:auto}.result{padding:8px 2px;border-bottom:1px solid #edf1ed;font-size:12px}.result b{display:block;margin-bottom:3px}
+#spotGroups{max-height:390px;overflow:auto}.hotelQuick{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;border:1px solid #f0c7c7;background:#fff7f7;border-radius:10px;margin:6px 0 10px}.hotelQuick strong{display:block;color:#a52a2a;font-size:13px}.hotelQuick small{display:block;color:#7b8981;font-size:10px;margin-top:3px}.hotelQuick .actions{display:flex;gap:5px;flex-wrap:wrap}.hotelQuick button{background:#f8e4e4;color:#9b2929;padding:7px 9px}.spotMarker{font-size:28px;line-height:30px;text-shadow:0 1px 2px #fff}.hotelMarker{font-size:31px;line-height:34px;filter:drop-shadow(0 1px 2px #555)}.stationMarker{display:flex;align-items:center;gap:4px;padding:4px 7px;border:2px solid #fff;border-radius:18px;color:#fff;font-size:12px;font-weight:800;white-space:nowrap;box-shadow:0 2px 6px #26352b66}.stationNorth{background:#ed8b20}.stationEast{background:#2478d4}.stationDot{font-size:17px;line-height:17px}.groupTitle{font-size:13px;font-weight:800;color:#236b4b;margin:12px 0 5px}.spot{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 2px;border-bottom:1px solid #edf1ed;font-size:12px}.spotname{flex:1;min-width:0}.spot small{display:block;color:#7b8981;font-size:10px;margin-top:2px}.spot button{padding:6px 8px;font-size:11px;white-space:nowrap}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:#68776f;margin:7px 0}
+@media(max-width:850px){.layout{grid-template-columns:1fr}#map{height:56vh;min-height:360px}#spotGroups{max-height:300px}}
+</style>
+</head>
+<body>
+<header><h1>🌿 贵阳互动地图 · 景点与驾车路线</h1><p>地图标注通过高德 POI 搜索定位；选择两个地点后，调用高德驾车路线规划显示道路里程、预计时间和路线。路线距离不是直线距离。</p></header>
+<main><div class="layout">
+<section class="panel">
+ <div id="map"></div>
+ <div class="legend"><span>🔴 起点 A</span><span>🔵 终点 B</span><span>🟢 普通景点</span><span>📍 酒店位置</span><span>蓝色线：驾车路线</span></div>
+ <p class="small">景点位置来自高德地点搜索结果。首次加载时逐个查询并标注；同名或搜索结果不明确的地点，请结合地图位置核对后再选。</p>
+</section>
+<aside class="panel">
+ <h2>① 高德地图设置</h2>
+ <div class="searchrow"><input id="amapKey" placeholder="粘贴高德 Web端（JS API）普通 Key" autocomplete="off" autocapitalize="off"><button class="primary" id="loadMap">加载地图</button></div>
+ <div class="small">填写普通 Key（不是安全密钥）。安全密钥应保存在 Cloudflare Worker 中，不要粘贴到网页或发给别人。</div>
+ <div id="status">请填写普通 Key 并点击「加载地图」。</div>
+ <h2>② 驾车路线</h2>
+ <div class="point"><b>🔴 起点 A</b><div id="aName" class="coords">尚未选择</div><div id="aCoord" class="coords"></div></div>
+ <div class="point"><b>🔵 终点 B</b><div id="bName" class="coords">尚未选择</div><div id="bCoord" class="coords"></div></div>
+ <div id="distance">等待选择两个地点</div><div id="routeInfo" class="small">选择 A、B 后将规划实际驾车路线。</div>
+ <div class="buttons"><button id="swap">交换 A / B</button><button id="clear">清除路线</button><button id="locate">定位我的位置</button></div>
+ <h2 style="margin-top:16px">③ 贵阳景点列表</h2>
+ <div class="small">点击「设为 A」或「设为 B」即可选点；点击「地图」可定位到该景点。地图上的景点标记也可以直接点击。</div>
+ <div class="groupTitle" style="margin-top:10px">南明区</div>
+ <div class="hotelQuick"><div><strong>📍 我的酒店 · Zephyr风禾民宿</strong><small id="hotelQuickStatus">正在等待酒店 POI 定位…</small></div><div class="actions"><button id="hotelA" disabled>设为 A</button><button id="hotelB" disabled>设为 B</button><button id="hotelView" disabled>地图</button></div></div>
+ <div class="searchrow"><input id="spotFilter" placeholder="筛选景点名称"></div>
+ <div id="spotGroups"></div>
+ <h2 style="margin-top:16px">④ 搜索其他地点</h2>
+ <div class="searchrow"><input id="query" placeholder="例如：贵阳北站、酒店名称"><button class="primary" id="search">搜索</button></div>
+ <div id="results"></div>
+ <p class="small">驾车里程和时间为高德规划结果，实际通行会受交通、道路管制等影响。定位需要浏览器授权。地图、搜索和路线规划需要联网。</p>
+</aside></div></main>
+<script>
+const WORKER_SERVICE_HOST="https://guiyang-map-proxy.achen981021.workers.dev/_AMapService";
+const $=id=>document.getElementById(id);
+const spots=[
+ {group:"南明区",names:["甲秀楼","文昌阁","翠微园","筑城广场","河滨公园","贵阳白宫","青云市集"]},
+ {group:"云岩区",names:["黔灵山公园","喷水池","大十字","省府路","东山寺","贵阳森林公园","弘福寺","民生路小吃街","天主教堂"]},
+ {group:"花溪区",names:["青岩古镇","天河潭","花溪公园","花溪夜郎谷","孔学堂"]},
+ {group:"观山湖区",names:["观山湖公园","贵州省博物馆","贵阳奥体中心","阅山湖公园","贵阳万象城"]},
+ {group:"交通与住宿",names:["贵阳北站","贵阳东站","贵阳站","Zephyr风禾民宿（君临天下圣廷苑D栋）"]}
+];
+let map=null,AMapRef=null,placeSearch=null,driving=null,A=null,B=null,markerA=null,markerB=null,routeLine=null,pickMode=null;
+let spotMarkers=[],spotRecords=[],spotStates={},routeToken=0,loaded=false;
+function status(t){$("status").textContent=t}
+function formatDuration(seconds){let m=Math.max(1,Math.round(seconds/60)),h=Math.floor(m/60),r=m%60;return (h?h+"小时":"")+(r?r+"分钟":(h?"":"1分钟"))}
+function clearRoute(){routeToken++;if(routeLine){routeLine.setMap(null);routeLine=null}}
+function paintPoint(which,pt){
+ let obj={lng:Number(pt.lng),lat:Number(pt.lat),name:pt.name||"地图选点"};
+ if(which==="A"){A=obj;if(!markerA){markerA=new AMapRef.Marker({position:[obj.lng,obj.lat],draggable:true,title:"起点 A",label:{content:"A",direction:"top"}});markerA.setMap(map);markerA.on("dragend",e=>setPoint("A",e.lnglat,"起点 A（拖动调整）"));}else markerA.setPosition([obj.lng,obj.lat]);}
+ else{B=obj;if(!markerB){markerB=new AMapRef.Marker({position:[obj.lng,obj.lat],draggable:true,title:"终点 B",label:{content:"B",direction:"top"}});markerB.setMap(map);markerB.on("dragend",e=>setPoint("B",e.lnglat,"终点 B（拖动调整）"));}else markerB.setPosition([obj.lng,obj.lat]);}
+ refreshRoute();
+}
+function setPoint(which,pt,name){paintPoint(which,{lng:pt.lng,lat:pt.lat,name:name||pt.name})}
+function refreshRoute(){
+ $("aName").textContent=A?.name||"尚未选择";$("bName").textContent=B?.name||"尚未选择";
+ $("aCoord").textContent=A?`${A.lat.toFixed(6)}, ${A.lng.toFixed(6)}`:"";$("bCoord").textContent=B?`${B.lat.toFixed(6)}, ${B.lng.toFixed(6)}`:"";
+ clearRoute();
+ if(!A||!B){$("distance").textContent="等待选择两个地点";$("routeInfo").textContent="选择 A、B 后将规划实际驾车路线。";return}
+ $("distance").textContent="正在规划驾车路线……";$("routeInfo").textContent="正在请求高德驾车路线、道路里程和预计时间。";
+ if(!driving)return;
+ const token=routeToken;
+ driving.search([A.lng,A.lat],[B.lng,B.lat],(s,r)=>{
+  if(token!==routeToken)return;
+  if(s!=="complete"||!r.routes?.length){$("distance").textContent="暂时无法规划驾车路线";$("routeInfo").textContent="请检查起终点是否为可驾车到达的位置，或更换地点后重试。";return}
+  const route=r.routes[0],meters=Number(route.distance)||0;
+  $("distance").textContent=meters>=1000?(meters/1000).toFixed(2)+" 公里":Math.round(meters)+" 米";
+  $("routeInfo").textContent=`高德驾车规划 · 预计 ${formatDuration(route.time)} · ${route.steps?.length||0} 段道路`;
+  const path=[];(route.steps||[]).forEach(st=>(st.path||[]).forEach(p=>path.push(p)));
+  if(path.length){routeLine=new AMapRef.Polyline({path,strokeColor:"#1677ff",strokeWeight:6,strokeOpacity:.9,showDir:true});routeLine.setMap(map);map.setFitView([routeLine,markerA,markerB],false,[55,55,55,55]);}
+ });
+}
+function selectSpot(which,record){setPoint(which,record.location,record.name);map.setZoomAndCenter(15,[record.location.lng,record.location.lat]);status(`${record.name} 已设为${which==="A"?"起点 A":"终点 B"}。`)}
+function addSpotMarker(record){
+ const isHotel=record.requestedName.startsWith("Zephyr风禾民宿");
+ const isNorth=record.requestedName==="贵阳北站";
+ const isEast=record.requestedName==="贵阳东站";
+ let content,offset;
+ if(isHotel){content='<div class="hotelMarker">📍</div>';offset=new AMapRef.Pixel(-15,-28)}
+ else if(isNorth){content='<div class="stationMarker stationNorth"><span class="stationDot">🚉</span><span>贵阳北站</span></div>';offset=new AMapRef.Pixel(-48,-18)}
+ else if(isEast){content='<div class="stationMarker stationEast"><span class="stationDot">🚉</span><span>贵阳东站</span></div>';offset=new AMapRef.Pixel(-48,-18)}
+ else{content='<div class="spotMarker">🟢</div>';offset=new AMapRef.Pixel(-14,-16)}
+ const marker=new AMapRef.Marker({position:[record.location.lng,record.location.lat],title:record.name,content,offset,zIndex:isHotel?130:(isNorth||isEast?120:80)});
+ marker.setMap(map);marker.on("click",()=>{const which=!A?"A":(!B?"B":"B");selectSpot(which,record)});
+ record.marker=marker;spotMarkers.push(marker);spotRecords.push(record);
+}
+function renderSpotList(){
+ const host=$("spotGroups"),filter=$("spotFilter").value.trim().toLowerCase();host.innerHTML="";
+ spots.forEach(g=>{
+  const matches=g.names.filter(n=>n.toLowerCase().includes(filter));if(!matches.length)return;
+  if(g.group!=="南明区"){const title=document.createElement("div");title.className="groupTitle";title.textContent=g.group;host.append(title);}
+  matches.forEach(name=>{
+   const rec=spotRecords.find(x=>x.requestedName===name);
+   const row=document.createElement("div");row.className="spot";
+   const label=document.createElement("div");label.className="spotname";label.textContent=name;
+   const state=spotStates[name]||"waiting";
+   const sub=document.createElement("small");
+   sub.textContent=rec?(rec.exact?"已定位 · 高德 POI":"已定位 · 请核对位置"):
+     state==="loading"?"正在查询高德 POI…":
+     state==="failed"?"查询失败 · 可用上方搜索框手动查找":
+     state==="notfound"?"未找到 POI · 可用上方搜索框手动查找":
+     state==="timeout"?"查询超时 · 可手动搜索重试":"等待查询";
+   label.append(sub);
+   const a=document.createElement("button");a.textContent="设为 A";a.disabled=!rec;a.onclick=()=>selectSpot("A",rec);
+   const b=document.createElement("button");b.textContent="设为 B";b.disabled=!rec;b.onclick=()=>selectSpot("B",rec);
+   const v=document.createElement("button");v.textContent="地图";v.disabled=!rec;v.onclick=()=>map.setZoomAndCenter(16,[rec.location.lng,rec.location.lat]);
+   row.append(label,a,b,v);host.append(row);
+  });
+ });
+ updateHotelQuick();
+}
+function querySpot(name,group){
+ return new Promise(resolve=>{
+  const isHotel=name.startsWith("Zephyr风禾民宿");
+  const finish=(state)=>{spotStates[name]=state;renderSpotList();resolve()};
+  // 酒店在高德中的登记名称可能不是民宿品牌名，因此按品牌、楼盘和地址依次检索。
+  const queries=isHotel?["Zephyr风禾民宿","风禾民宿","君临天下圣廷苑","君临天下","威清路107号"]:[name];
+  let qi=0,hadError=false;
+  const norm=x=>(x||"").replace(/[\s（）()·，,号栋楼]/g,"").toLowerCase();
+  const tryNext=()=>{
+   if(qi>=queries.length){finish(hadError?"failed":"notfound");return}
+   const query=queries[qi++];spotStates[name]="loading";renderSpotList();
+   let settled=false;
+   const timeout=setTimeout(()=>{if(settled)return;settled=true;hadError=true;tryNext()},10000);
+   try{
+    placeSearch.search(query,(s,r)=>{
+     if(settled)return;settled=true;clearTimeout(timeout);
+     if(s!=="complete"){hadError=true;tryNext();return}
+     const pois=r?.poiList?.pois||[];
+     if(!pois.length){tryNext();return}
+     let candidates=pois.filter(p=>p.location&&Number.isFinite(Number(p.location.lng))&&Number.isFinite(Number(p.location.lat)));
+     if(isHotel){
+      candidates=candidates.filter(p=>{
+       const n=norm(p.name),a=norm(typeof p.address==="string"?p.address:Array.isArray(p.address)?p.address.join(""):"");
+       return ["风禾","君临天下","圣廷苑"].some(k=>n.includes(norm(k)))||a.includes("威清路")||a.includes("107号");
+      });
+      // 优先名称匹配民宿，其次匹配用户提供的楼盘；不接受仅仅“附近”的无关 POI。
+      candidates.sort((x,y)=>{
+       const score=p=>{const n=norm(p.name);return (n.includes("风禾")?10:0)+(n.includes("圣廷苑")?8:0)+(n.includes("君临天下")?6:0)+(norm(p.address).includes("威清路")?4:0)};
+       return score(y)-score(x);
+      });
+     }else{
+      const target=norm(name);
+      candidates=candidates.filter(p=>norm(p.name)===target||norm(p.name).includes(target)||target.includes(norm(p.name)));
+     }
+     const poi=candidates[0];if(!poi){tryNext();return}
+     const loc=poi.location;
+     const displayName=isHotel?"Zephyr风禾民宿（匹配："+(poi.name||"君临天下圣廷苑")+")":(poi.name||name);
+     const address=typeof poi.address==="string"?poi.address:Array.isArray(poi.address)?poi.address.join(""):"";
+     const record={name:displayName,poiName:poi.name||"",requestedName:name,address,location:loc,exact:!isHotel&&norm(poi.name)===norm(name),group,isHotel};
+     const old=spotRecords.findIndex(x=>x.requestedName===name);
+     if(old>=0){spotRecords[old].marker?.setMap(null);spotRecords.splice(old,1)}
+     addSpotMarker(record);spotStates[name]="done";renderSpotList();updateHotelQuick();resolve();
+    });
+   }catch(e){clearTimeout(timeout);hadError=true;tryNext()}
+  };
+  tryNext();
+ });
+}
+async function loadAllSpots(){
+ const all=spots.flatMap(g=>g.names.map(name=>({name,group:g.group})));
+ renderSpotList();
+ let done=0;
+ for(const item of all){
+  await querySpot(item.name,item.group);
+  done++;
+  status(`正在核对景点 POI：${done}/${all.length}。未找到或超时的地点会明确标记，不会一直显示查询中。`);
+  await new Promise(r=>setTimeout(r,450));
+ }
+ updateHotelQuick();
+ // 景点加载完成后回到贵阳市区中心，避免初始视野偏向西北导致景点挤在右下角。
+ map.setZoomAndCenter(12.5,[106.7135,26.5783]);
+ const ok=spotRecords.length,failed=all.length-ok;
+ status(`景点查询结束：成功定位 ${ok}/${all.length} 个；${failed} 个未找到或查询失败，请用搜索框逐个核对。`);
+ renderSpotList();
+}
+function updateHotelQuick(){
+ const hotel=spotRecords.find(x=>x.requestedName.startsWith("Zephyr风禾民宿"));
+ const state=spotStates["Zephyr风禾民宿（君临天下圣廷苑D栋）"];
+ $("hotelQuickStatus").textContent=hotel?`已匹配：${hotel.poiName||hotel.name}${hotel.address?" · "+hotel.address:""}（请核对是否为你的民宿）`:state==="failed"||state==="notfound"||state==="timeout"?"多组名称及威清路107号均未匹配，请核对酒店地址":"正在依次搜索酒店名称、楼盘和地址…";
+ ["hotelA","hotelB","hotelView"].forEach(id=>$(id).disabled=!hotel);
+ if(hotel){$("hotelA").onclick=()=>selectSpot("A",hotel);$("hotelB").onclick=()=>selectSpot("B",hotel);$("hotelView").onclick=()=>map.setZoomAndCenter(17,[hotel.location.lng,hotel.location.lat]);}
+}
+function showResults(pois){
+ const box=$("results");box.innerHTML="";
+ if(!pois?.length){box.textContent="没有找到结果，请换关键词。";return}
+ pois.forEach(p=>{
+  const d=document.createElement("div");d.className="result";const b=document.createElement("b");b.textContent=p.name||"未命名地点";
+  const addr=document.createElement("div");addr.className="small";addr.textContent=p.address||p.pname||"";
+  const controls=document.createElement("div");controls.className="buttons";
+  [["设为 A","A"],["设为 B","B"]].forEach(([t,k])=>{const x=document.createElement("button");x.textContent=t;x.onclick=()=>{setPoint(k,p.location,p.name);map.setZoomAndCenter(16,[p.location.lng,p.location.lat])};controls.append(x)});
+  const view=document.createElement("button");view.textContent="地图查看";view.onclick=()=>map.setZoomAndCenter(16,[p.location.lng,p.location.lat]);controls.append(view);
+  d.append(b,addr,controls);box.append(d);
+ });
+}
+function doSearch(){const q=$("query").value.trim();if(!q||!placeSearch)return;status("正在搜索地点……");placeSearch.search(q,(s,r)=>{const pois=s==="complete"?(r.poiList?.pois||[]):[];showResults(pois);if(pois[0])map.setZoomAndCenter(14,[pois[0].location.lng,pois[0].location.lat]);status(pois.length?`找到 ${pois.length} 条结果，请核对名称和地址后选为 A 或 B。`:"没有找到结果，请换关键词。")})}
+function initMap(AMap){
+ AMapRef=AMap;map=new AMap.Map("map",{zoom:12.5,center:[106.7135,26.5783],viewMode:"2D",expandZoomRange:true,zooms:[10,19]});
+ AMap.plugin(["AMap.Scale","AMap.ToolBar","AMap.PlaceSearch","AMap.Geolocation","AMap.Driving"],()=>{
+  map.addControl(new AMap.Scale());map.addControl(new AMap.ToolBar({position:"RB"}));
+  placeSearch=new AMap.PlaceSearch({city:"贵阳",citylimit:true,pageSize:20,extensions:"all"});
+  driving=new AMap.Driving({policy:AMap.DrivingPolicy.LEAST_TIME});
+  map.on("click",e=>{
+   if(pickMode){setPoint(pickMode,e.lnglat,pickMode==="A"?"地图选点 A":"地图选点 B");pickMode=null;status("地图选点完成。")}
+   else if(!A){setPoint("A",e.lnglat,"地图选点 A");status("已设置起点 A。再点击地图选择终点 B。")}
+   else{setPoint("B",e.lnglat,"地图选点 B");status("已设置终点 B，正在规划驾车路线。")}
+  });
+  $("swap").onclick=()=>{if(!A||!B)return;[A,B]=[B,A];markerA?.setPosition([A.lng,A.lat]);markerB?.setPosition([B.lng,B.lat]);refreshRoute()};
+  $("clear").onclick=()=>{A=B=null;markerA?.setMap(null);markerB?.setMap(null);markerA=markerB=null;refreshRoute();status("已清除起点、终点和路线。")};
+  $("locate").onclick=()=>{const geo=new AMap.Geolocation({enableHighAccuracy:true,timeout:10000,zoomToAccuracy:true});geo.getCurrentPosition((s,r)=>{if(s==="complete"){map.setCenter(r.position);status("定位成功。可将地图上的当前位置附近作为起点或终点。")}else status("定位失败或未获授权，请检查浏览器定位权限。")})};
+  $("search").onclick=doSearch;$("query").addEventListener("keydown",e=>{if(e.key==="Enter")doSearch()});
+  $("spotFilter").addEventListener("input",renderSpotList);
+  status("地图加载成功，正在逐个查询并标注贵阳景点……");loadAllSpots();
+ });
+}
+function startMap(){
+ if(loaded){status("地图已经加载。");return}
+ const key=$("amapKey").value.trim();if(!key){status("请先填写高德 Web端（JS API）普通 Key。");return}
+ $("loadMap").disabled=true;status("正在加载高德地图……");window._AMapSecurityConfig={serviceHost:WORKER_SERVICE_HOST};
+ const loader=document.createElement("script");loader.src="https://webapi.amap.com/loader.js";
+ loader.onload=()=>AMapLoader.load({key,version:"2.0"}).then(AMap=>{loaded=true;initMap(AMap)}).catch(err=>{console.error(err);status("地图加载失败。请核对普通 Key、Worker 安全密钥配置和代理地址。");$("loadMap").disabled=false});
+ loader.onerror=()=>{status("高德 Loader 加载失败，请检查网络。");$("loadMap").disabled=false};document.head.appendChild(loader);
+}
+$("loadMap").onclick=startMap;
+</script>
+</body></html>
